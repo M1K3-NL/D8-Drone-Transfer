@@ -3,7 +3,7 @@ plugins {
 }
 android {
     namespace 'nl.district8.dronetransfer'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'nl.district8.dronetransfer'
         minSdk 26
