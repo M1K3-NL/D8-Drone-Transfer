@@ -15,7 +15,9 @@ public final class FtpUploader {
 
     public static void upload(File file, String host, int port, String user, String password, String folder, Progress progress) throws IOException {
         FTPClient client = new FTPClient();
-        String temporary = "." + file.getName() + ".uploading";
+        String temporary = "d8-" + java.util.UUID.randomUUID() + ".uploading";
+        boolean attempted = false;
+        boolean published = false;
         try {
             client.setConnectTimeout(15000);
             client.setDefaultTimeout(15000);
@@ -29,6 +31,8 @@ public final class FtpUploader {
                 if (!client.changeWorkingDirectory(folder.trim())) throw new IOException("FTP-map bestaat niet of is niet toegankelijk");
             }
             client.setBufferSize(131072);
+            if (remoteSize(client, file.getName()) >= 0) throw new IOException("Bestand bestaat al op de FTP-server: " + file.getName());
+            attempted = true;
             try (FileInputStream input = new FileInputStream(file)) {
                 org.apache.commons.net.io.CopyStreamListener listener = new org.apache.commons.net.io.CopyStreamAdapter() {
                     @Override public void bytesTransferred(long totalBytesTransferred, int bytesTransferred, long streamSize) {
@@ -38,17 +42,36 @@ public final class FtpUploader {
                 client.setCopyStreamListener(listener);
                 if (!client.storeFile(temporary, input)) throw new IOException("FTP-upload mislukt: " + client.getReplyCode());
             }
-            FTPFile[] check = client.listFiles(temporary);
-            if (check.length != 1 || check[0].getSize() != file.length()) throw new IOException("Geüpload bestand heeft niet de verwachte grootte");
-            FTPFile[] existing = client.listFiles(file.getName());
-            if (existing.length != 0) throw new IOException("Bestand bestaat al op de FTP-server: " + file.getName());
+            long actual = remoteSize(client, temporary);
+            if (actual != file.length()) throw new IOException("FTP-groottecontrole: verwacht " + file.length() + " bytes, ontvangen " + (actual < 0 ? "onbekend" : actual + " bytes"));
+            if (remoteSize(client, file.getName()) >= 0) throw new IOException("Bestand bestaat al op de FTP-server: " + file.getName());
             if (!client.rename(temporary, file.getName())) throw new IOException("FTP-hernoemen mislukt: " + client.getReplyCode());
+            published = true;
         } finally {
+            if (attempted && !published && client.isConnected()) {
+                try { client.deleteFile(temporary); } catch (IOException ignored) { }
+            }
             if (client.isConnected()) {
                 try { client.logout(); } catch (IOException ignored) { }
                 try { client.disconnect(); } catch (IOException ignored) { }
             }
         }
+    }
+
+    private static long remoteSize(FTPClient client, String name) throws IOException {
+        int reply = client.sendCommand("SIZE", name);
+        if (reply == 213) {
+            String value = client.getReplyString().trim();
+            try { return Long.parseLong(value.substring(4).trim()); }
+            catch (RuntimeException ignored) { }
+        }
+        FTPFile entry = client.mlistFile(name);
+        if (entry != null && entry.isFile()) return entry.getSize();
+        FTPFile[] entries = client.listFiles(name);
+        for (FTPFile file : entries) {
+            if (file != null && file.isFile() && name.equals(file.getName())) return file.getSize();
+        }
+        return -1;
     }
 
     private FtpUploader() { }
