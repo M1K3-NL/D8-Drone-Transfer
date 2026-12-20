@@ -20,8 +20,9 @@ import android.widget.Toast;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.util.UnstableApi;
-import androidx.media3.effect.FrameDropEffect;
 import androidx.media3.transformer.Composition;
+import androidx.media3.transformer.DefaultEncoderFactory;
+import androidx.media3.transformer.InAppMp4Muxer;
 import androidx.media3.transformer.EditedMediaItem;
 import androidx.media3.transformer.Effects;
 import androidx.media3.transformer.ExportException;
@@ -261,24 +262,45 @@ public class MainActivity extends Activity {
         log("Converteren: " + activeJob.name);
         status.setText("Converteren: " + activeJob.name);
         try {
+            CfrVerifier.VideoInfo source = CfrVerifier.inspect(this, activeJob.uri);
+            log(String.format(Locale.ROOT, "Bron: %dx%d, %s, %.3f s; doel: %d frames op 25 fps CFR",
+                    source.displayWidth(), source.displayHeight(), source.mime, source.durationUs / 1_000_000.0,
+                    CfrTimeline.frameCount(source.durationUs)));
             EditedMediaItem edited = new EditedMediaItem.Builder(MediaItem.fromUri(activeJob.uri))
-                    .setEffects(new Effects(Collections.emptyList(), Collections.singletonList(FrameDropEffect.createDefaultFrameDropEffect(25f))))
+                    .setEffects(new Effects(Collections.emptyList(), Collections.singletonList(new CfrEffect(source.durationUs))))
                     .build();
             activeTransformer = new Transformer.Builder(this)
                     .setVideoMimeType(MimeTypes.VIDEO_H264)
+                    .setEncoderFactory(new DefaultEncoderFactory.Builder(this).setEnableFormatFallback(false).build())
+                    .setMuxerFactory(new InAppMp4Muxer.Factory().setVideoDurationUs(CfrTimeline.frameCount(source.durationUs) * CfrTimeline.INTERVAL_US))
                     .addListener(new Transformer.Listener() {
                         @Override public void onCompleted(Composition composition, ExportResult result) {
                             stopProgress();
                             activeTransformer = null;
-                            if (target.length() <= 0) {
-                                log("Conversie mislukt: leeg uitvoerbestand");
-                                target.delete();
-                                startNext();
-                                return;
-                            }
-                            log("Conversie voltooid: " + target.getName() + " (" + target.length() + " bytes)");
-                            if (uploadAfterConvert.isChecked()) upload(target);
-                            else startNext();
+                            log("Video-encoder: " + result.videoEncoderName);
+                            status.setText("25 fps CFR verifiëren: " + target.getName());
+                            uploader.execute(() -> {
+                                String verification;
+                                try {
+                                    verification = CfrVerifier.verify(target, source);
+                                } catch (Exception exception) {
+                                    String error = safeMessage(exception);
+                                    target.delete();
+                                    handler.post(() -> {
+                                        if (destroyed) return;
+                                        log("CFR-verificatie mislukt: " + error + ". Geen FTP-upload.");
+                                        startNext();
+                                    });
+                                    return;
+                                }
+                                handler.post(() -> {
+                                    if (destroyed) return;
+                                    log(verification);
+                                    log("Conversie voltooid: " + target.getName() + " (" + target.length() + " bytes)");
+                                    if (uploadAfterConvert.isChecked()) upload(target);
+                                    else startNext();
+                                });
+                            });
                         }
 
                         @Override public void onError(Composition composition, ExportResult result, ExportException exception) {
