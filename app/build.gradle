@@ -6,6 +6,7 @@ android {
     compileSdk 36
     defaultConfig {
         applicationId 'nl.district8.dronetransfer'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         minSdk 26
         targetSdk 28
         versionCode 1
@@ -18,6 +19,8 @@ android {
 }
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
     implementation 'androidx.media3:media3-common:1.11.1'
     implementation 'androidx.media3:media3-effect:1.11.1'
     implementation 'androidx.media3:media3-transformer:1.11.1'

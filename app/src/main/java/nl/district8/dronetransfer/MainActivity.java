@@ -17,13 +17,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
-import androidx.media3.common.MediaItem;
-import androidx.media3.common.MimeTypes;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.transformer.Composition;
-import androidx.media3.transformer.InAppMp4Muxer;
 import androidx.media3.transformer.EditedMediaItem;
-import androidx.media3.transformer.Effects;
 import androidx.media3.transformer.ExportException;
 import androidx.media3.transformer.ExportResult;
 import androidx.media3.transformer.ProgressHolder;
@@ -31,7 +27,6 @@ import androidx.media3.transformer.Transformer;
 import java.io.File;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -265,14 +260,8 @@ public class MainActivity extends Activity {
             log(String.format(Locale.ROOT, "Bron: %dx%d, %s, %.3f s; doel: %d frames op 25 fps CFR",
                     source.displayWidth(), source.displayHeight(), source.mime, source.durationUs / 1_000_000.0,
                     CfrTimeline.frameCount(source.durationUs)));
-            EditedMediaItem edited = new EditedMediaItem.Builder(MediaItem.fromUri(activeJob.uri))
-                    .setEffects(new Effects(Collections.emptyList(), Collections.singletonList(new CfrEffect(source.durationUs))))
-                    .build();
-            activeTransformer = new Transformer.Builder(this)
-                    .setVideoMimeType(MimeTypes.VIDEO_H264)
-                    .setEncoderFactory(new CfrEncoderFactory(this))
-                    .setMuxerFactory(new InAppMp4Muxer.Factory().setVideoDurationUs(CfrTimeline.frameCount(source.durationUs) * CfrTimeline.INTERVAL_US))
-                    .addListener(new Transformer.Listener() {
+            EditedMediaItem edited = CfrEngine.edit(activeJob.uri, source);
+            activeTransformer = CfrEngine.transformer(this, source, new Transformer.Listener() {
                         @Override public void onCompleted(Composition composition, ExportResult result) {
                             stopProgress();
                             activeTransformer = null;
@@ -309,8 +298,7 @@ public class MainActivity extends Activity {
                             target.delete();
                             startNext();
                         }
-                    })
-                    .build();
+                    });
             activeTransformer.start(edited, target.getAbsolutePath());
             handler.postDelayed(progressTick, 500);
         } catch (Exception exception) {

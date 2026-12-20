@@ -25,6 +25,30 @@ jobs:
           BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           "$BUILD_TOOLS/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
           "$BUILD_TOOLS/zipalign" -c -P 16 4 app/build/outputs/apk/debug/app-debug.apk
+      - name: Generate CFR test videos
+        run: |
+          mkdir -p app/src/androidTest/assets
+          ffmpeg -y -f lavfi -i testsrc2=size=640x360:rate=30000/1001 -frames:v 394 -c:v libx264 -pix_fmt yuv420p -an app/src/androidTest/assets/source2997.mp4
+          ffmpeg -y -f lavfi -i testsrc2=size=640x360:rate=60 -frames:v 180 -c:v libx264 -pix_fmt yuv420p -an app/src/androidTest/assets/source60.mp4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify actual CFR exports on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            gradle :app:connectedDebugAndroidTest --no-daemon
+            adb exec-out run-as nl.district8.dronetransfer cat files/verified2997.mp4 > verified2997.mp4
+            adb exec-out run-as nl.district8.dronetransfer cat files/verified60.mp4 > verified60.mp4
+            python3 .github/verify_cfr.py verified2997.mp4 329
+            python3 .github/verify_cfr.py verified60.mp4 75
       - uses: actions/upload-artifact@v4
         with:
           name: D8-Drone-Transfer-debug
