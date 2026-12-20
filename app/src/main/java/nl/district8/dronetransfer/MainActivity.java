@@ -21,7 +21,6 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.transformer.Composition;
-import androidx.media3.transformer.DefaultEncoderFactory;
 import androidx.media3.transformer.InAppMp4Muxer;
 import androidx.media3.transformer.EditedMediaItem;
 import androidx.media3.transformer.Effects;
@@ -271,7 +270,7 @@ public class MainActivity extends Activity {
                     .build();
             activeTransformer = new Transformer.Builder(this)
                     .setVideoMimeType(MimeTypes.VIDEO_H264)
-                    .setEncoderFactory(new DefaultEncoderFactory.Builder(this).setEnableFormatFallback(false).build())
+                    .setEncoderFactory(new CfrEncoderFactory(this))
                     .setMuxerFactory(new InAppMp4Muxer.Factory().setVideoDurationUs(CfrTimeline.frameCount(source.durationUs) * CfrTimeline.INTERVAL_US))
                     .addListener(new Transformer.Listener() {
                         @Override public void onCompleted(Composition composition, ExportResult result) {
