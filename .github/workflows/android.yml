@@ -46,7 +46,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
-            gradle :app:connectedDebugAndroidTest --no-daemon
+            gradle :app:assembleDebugAndroidTest --no-daemon
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w -r nl.district8.dronetransfer.test/androidx.test.runner.AndroidJUnitRunner > instrumentation.txt
+            cat instrumentation.txt
+            grep -F 'OK (2 tests)' instrumentation.txt
             adb exec-out run-as nl.district8.dronetransfer cat files/verified2997.mp4 > verified2997.mp4
             adb exec-out run-as nl.district8.dronetransfer cat files/verified60.mp4 > verified60.mp4
             python3 .github/verify_cfr.py verified2997.mp4 329

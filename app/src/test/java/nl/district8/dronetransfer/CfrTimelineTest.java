@@ -27,6 +27,13 @@ public class CfrTimelineTest {
         }
     }
 
+    @Test public void keepsEveryOtherFrameAt50Fps() {
+        CfrTimeline timeline = new CfrTimeline(200_000);
+        for (int i = 0; i < 10; i++) {
+            assertEquals(i % 2 == 0 ? i * 20_000L : CfrTimeline.DROP, timeline.select(i * 20_000L));
+        }
+    }
+
     @Test(expected = IllegalStateException.class) public void rejectsMissingFrameSlot() {
         CfrTimeline timeline = new CfrTimeline(200_000);
         timeline.select(0);

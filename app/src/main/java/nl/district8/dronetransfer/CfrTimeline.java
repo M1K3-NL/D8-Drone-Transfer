@@ -23,7 +23,7 @@ final class CfrTimeline {
             started = true;
         }
         long relativeUs = inputTimeUs - firstTimeUs;
-        long slot = Math.round(relativeUs / (double) INTERVAL_US);
+        long slot = Math.floorDiv(relativeUs + (INTERVAL_US - 1) / 2, INTERVAL_US);
         if (slot < nextFrame || slot >= frameCount) return DROP;
         if (slot != nextFrame) throw new IllegalStateException("Bronvideo mist beeld voor CFR-frame " + nextFrame);
         return firstTimeUs + nextFrame++ * INTERVAL_US;
